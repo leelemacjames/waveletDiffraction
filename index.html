@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Diffraction & Interference: Wavelets + Trig + Cosine Rule</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b0d12; color:#e7e9ee; }
+    header { padding: 12px 14px; border-bottom: 1px solid #1e2230; display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+    header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    .wrap { display:grid; grid-template-columns: 390px 1fr; gap: 0; min-height: calc(100vh - 54px); }
+    @media (max-width: 980px){ .wrap { grid-template-columns: 1fr; } }
+
+    .panel { padding: 14px; border-right: 1px solid #1e2230; background:#0e1119; }
+    @media (max-width: 980px){ .panel { border-right: none; border-bottom: 1px solid #1e2230; } }
+
+    .row { display:flex; gap:10px; align-items:center; margin: 10px 0; }
+    label { display:flex; justify-content:space-between; gap:10px; width:100%; font-size: 13px; color:#cfd3dd; }
+    input[type="range"]{ width: 100%; }
+    select, button, input[type="checkbox"] {
+      background:#121826; color:#e7e9ee; border:1px solid #2a3042; border-radius:10px;
+      padding:8px 10px; font-size: 13px;
+    }
+    button { cursor:pointer; }
+    .tiny { font-size: 12px; color:#b5bbca; line-height: 1.35; }
+    .box { border:1px solid #1e2230; border-radius:14px; padding: 10px 12px; background:#0c0f17; margin-top: 12px;}
+    code { background:#0a0d14; padding: 2px 5px; border-radius:8px; border:1px solid #1e2230; }
+    .canvasWrap { position: relative; }
+    canvas { width: 100%; height: calc(100vh - 54px); display:block; background: radial-gradient(1200px 600px at 70% 50%, #0f1320 0%, #0b0d12 55%, #07080c 100%); }
+    .hud {
+      position:absolute; top:12px; right:12px; background: rgba(10,13,20,.72);
+      border:1px solid rgba(40,48,66,.9); border-radius:14px; padding: 10px 12px; max-width: 520px;
+      backdrop-filter: blur(6px);
+    }
+    .hud h2 { margin:0 0 6px 0; font-size: 13px; color:#dce0ea; }
+    .hud .tiny { margin: 4px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { border:1px solid #1e2230; border-radius:12px; padding:8px 10px; background:#0c0f17;}
+    .stat b { display:block; font-size: 12px; color:#cfd3dd; margin-bottom: 2px;}
+    .stat span { font-size: 12px; color:#b5bbca;}
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border:1px solid #2a3042; padding: 1px 6px; border-radius:8px; background:#0a0d14; color:#dce0ea; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Diffraction & Interference — Wavelets (Huygens) + Trig Phasor Addition + Cosine Rule</h1>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="row">
+      <label>Wave type
+        <select id="waveType">
+          <option value="water">Water surface wave</option>
+          <option value="light">Light (scalar model)</option>
+          <option value="matter">Matter wave (de Broglie)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <label>Geometry
+        <select id="geometry">
+          <option value="single">Single slit</option>
+          <option value="double" selected>Double slit</option>
+          <option value="edge">Edge / half-plane</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="box">
+      <div class="row">
+        <label>Wavelength λ <span class="mono" id="lambdaOut"></span></label>
+      </div>
+      <input id="lambda" type="range" min="6" max="80" value="24"/>
+
+      <div class="row">
+        <label>Slit width a <span class="mono" id="widthOut"></span></label>
+      </div>
+      <input id="slitWidth" type="range" min="4" max="140" value="30"/>
+
+      <div class="row" id="sepRow">
+        <label>Slit separation d <span class="mono" id="sepOut"></span></label>
+      </div>
+      <input id="slitSep" type="range" min="10" max="240" value="80"/>
+
+      <div class="row">
+        <label>Barrier thickness <span class="mono" id="thickOut"></span></label>
+      </div>
+      <input id="thickness" type="range" min="2" max="20" value="8"/>
+    </div>
+
+    <div class="box">
+      <div class="row">
+        <label>Wavelets (points along apertures) <span class="mono" id="sourcesOut"></span></label>
+      </div>
+      <input id="sources" type="range" min="8" max="140" value="42"/>
+
+      <div class="row">
+        <label>Speed / frequency (animation) <span class="mono" id="speedOut"></span></label>
+      </div>
+      <input id="speed" type="range" min="1" max="120" value="55"/>
+
+      <div class="row">
+        <label>Attenuation (distance falloff) <span class="mono" id="attenOut"></span></label>
+      </div>
+      <input id="atten" type="range" min="0" max="100" value="35"/>
+    </div>
+
+    <div class="box">
+      <div class="row">
+        <label><span>Show wavefront field</span>
+          <input id="showField" type="checkbox" checked/>
+        </label>
+      </div>
+      <div class="row">
+        <label><span>Show screen intensity plot</span>
+          <input id="showScreen" type="checkbox" checked/>
+        </label>
+      </div>
+      <div class="row">
+        <label><span><b>Cosine rule mode</b> (click to place P)</span>
+          <input id="cosMode" type="checkbox" checked/>
+        </label>
+      </div>
+      <div class="row">
+        <button id="reset">Reset view</button>
+        <button id="pause">Pause</button>
+        <button id="clearP">Clear P</button>
+      </div>
+      <div class="tiny">
+        Click to the <b>right</b> of the barrier to set the observation point P.
+        Hold <span class="kbd">Shift</span> while clicking to snap P onto the screen line.
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="tiny">
+        <b>What is being summed (phasors):</b><br/>
+        <span class="mono">E = Σ A_i cos(ωt − k r_i)</span>, with <span class="mono">k = 2π/λ</span>.<br/>
+        Adding cosines uses:
+        <div class="mono" style="margin-top:6px">
+          cosα + cosβ = 2 cos((α+β)/2) cos((α−β)/2)
+        </div>
+        In far field: <span class="mono">Δr ≈ d sinθ</span> (double slit).<br/>
+        Cosine rule geometry (shown in overlay):
+        <div class="mono" style="margin-top:6px">
+          r² = L² + y² − 2 L y cosθ
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvasWrap">
+    <canvas id="c"></canvas>
+
+    <div class="hud" id="hud">
+      <h2>Live readout</h2>
+      <div class="grid">
+        <div class="stat"><b>λ (px)</b><span class="mono" id="hudLambda"></span></div>
+        <div class="stat"><b>k = 2π/λ</b><span class="mono" id="hudK"></span></div>
+        <div class="stat"><b>Geometry</b><span class="mono" id="hudGeom"></span></div>
+        <div class="stat"><b>Wavelets</b><span class="mono" id="hudN"></span></div>
+      </div>
+      <div class="tiny" style="margin-top:8px" id="hudExtra">
+        Cosine rule mode: click to set P (observation point).
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function resize() {
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(canvas.clientWidth * dpr);
+    canvas.height = Math.floor(canvas.clientHeight * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const el = (id)=>document.getElementById(id);
+  const waveType = el('waveType');
+  const geometry = el('geometry');
+  const lambda = el('lambda');
+  const slitWidth = el('slitWidth');
+  const slitSep = el('slitSep');
+  const thickness = el('thickness');
+  const sources = el('sources');
+  const speed = el('speed');
+  const atten = el('atten');
+  const showField = el('showField');
+  const showScreen = el('showScreen');
+  const cosMode = el('cosMode');
+  const resetBtn = el('reset');
+  const pauseBtn = el('pause');
+  const clearPBtn = el('clearP');
+  const sepRow = el('sepRow');
+
+  const lambdaOut = el('lambdaOut'), widthOut = el('widthOut'), sepOut = el('sepOut'), thickOut = el('thickOut');
+  const sourcesOut = el('sourcesOut'), speedOut = el('speedOut'), attenOut = el('attenOut');
+  const hudLambda = el('hudLambda'), hudK = el('hudK'), hudGeom = el('hudGeom'), hudN = el('hudN');
+  const hudExtra = el('hudExtra');
+
+  let paused = false;
+  pauseBtn.onclick = () => { paused = !paused; pauseBtn.textContent = paused ? "Resume" : "Pause"; };
+
+  function fmt(n){ return (Math.round(n*100)/100).toString(); }
+  function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+
+  function updateUI(){
+    const lam = +lambda.value;
+    const k = 2*Math.PI/lam;
+    lambdaOut.textContent = `${lam}`;
+    widthOut.textContent = `${slitWidth.value}`;
+    sepOut.textContent = `${slitSep.value}`;
+    thickOut.textContent = `${thickness.value}`;
+    sourcesOut.textContent = `${sources.value}`;
+    speedOut.textContent = `${speed.value}`;
+    attenOut.textContent = `${atten.value}`;
+    hudLambda.textContent = `${lam}`;
+    hudK.textContent = `${fmt(k)}`;
+    hudGeom.textContent = geometry.value;
+    hudN.textContent = `${sources.value}`;
+
+    const isDouble = geometry.value === 'double';
+    sepRow.style.display = isDouble ? '' : 'none';
+    slitSep.style.display = isDouble ? '' : 'none';
+
+    hudExtra.textContent = cosMode.checked
+      ? "Cosine rule mode: click to set P (observation point). Shift+click snaps P to the screen line."
+      : "Cosine rule mode is off.";
+  }
+  [waveType, geometry, lambda, slitWidth, slitSep, thickness, sources, speed, atten, showField, showScreen, cosMode]
+    .forEach(x => x.addEventListener('input', updateUI));
+  updateUI();
+
+  resetBtn.onclick = () => { P = null; };
+  clearPBtn.onclick = () => { P = null; };
+
+  // Layout constants
+  const screenXFrac = 0.88;
+  const barrierXFrac = 0.35;
+
+  // Observation point
+  let P = null;
+
+  // Mouse
+  const mouse = { x: null, y: null };
+  canvas.addEventListener('mousemove', (e)=>{
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+  canvas.addEventListener('mouseleave', ()=>{
+    mouse.x = mouse.y = null;
+  });
+
+  canvas.addEventListener('click', (e)=>{
+    if(!cosMode.checked) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    const bx = W*barrierXFrac + (+thickness.value)*0.5;
+    const sx = W*screenXFrac;
+
+    if(x < bx) return; // only set P on the right side (after barrier)
+    const snap = e.shiftKey;
+    P = { x: snap ? sx : x, y: y, snapped: snap };
+  });
+
+  function buildSources(W, H){
+    const bx = W*barrierXFrac;
+    const thick = +thickness.value;
+    const midY = H*0.5;
+    const a = +slitWidth.value;
+    const d = +slitSep.value;
+    const N = +sources.value;
+    const pts = [];
+    const geom = geometry.value;
+
+    function addSegment(y0, y1){
+      const len = Math.max(2, y1 - y0);
+      const nSeg = Math.max(2, Math.round(N * (len / a)));
+      for(let i=0;i<nSeg;i++){
+        const t = (nSeg===1)?0.5:i/(nSeg-1);
+        pts.push({ x: bx + thick*0.5, y: y0 + t*(y1-y0), w: 1.0 });
+      }
+    }
+
+    if(geom === 'single'){
+      addSegment(midY - a/2, midY + a/2);
+    } else if(geom === 'double'){
+      const yTop = midY - d/2;
+      const yBot = midY + d/2;
+      addSegment(yTop - a/2, yTop + a/2);
+      addSegment(yBot - a/2, yBot + a/2);
+    } else if(geom === 'edge'){
+      addSegment(0, midY);
+    }
+    return pts;
+  }
+
+  function fieldAt(x, y, pts, t, k, lam){
+    const att = +atten.value / 100;
+    let re = 0, im = 0;
+
+    let attPow = 1.0, timeScale = 1.0;
+    const type = waveType.value;
+    if(type === 'water'){ attPow = 1.2; timeScale = 0.75; }
+    if(type === 'light'){ attPow = 0.9; timeScale = 1.0; }
+    if(type === 'matter'){ attPow = 1.0; timeScale = 1.1; }
+
+    const omegaT = (t * (+speed.value)/60) * timeScale;
+    for(const p of pts){
+      const dx = x - p.x, dy = y - p.y;
+      const r = Math.hypot(dx, dy) + 1e-6;
+      const A = p.w / (1 + att * Math.pow(r/80, attPow));
+      const phase = omegaT - k*r;
+      re += A * Math.cos(phase);
+      im += A * Math.sin(phase);
+    }
+    const E = re;
+    const I = re*re + im*im;
+    return { E, I };
+  }
+
+  function drawBarrier(W, H){
+    const bx = W*barrierXFrac;
+    const thick = +thickness.value;
+    const midY = H*0.5;
+    const a = +slitWidth.value;
+    const d = +slitSep.value;
+    const geom = geometry.value;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(200,210,235,0.10)";
+    ctx.strokeStyle = "rgba(200,210,235,0.22)";
+    ctx.lineWidth = 1;
+
+    ctx.fillRect(bx, 0, thick, H);
+
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0,0,0,1)";
+
+    function cut(y0, y1){
+      ctx.fillRect(bx-2, y0, thick+4, y1-y0);
+    }
+    if(geom === 'single'){
+      cut(midY - a/2, midY + a/2);
+    } else if(geom === 'double'){
+      const yTop = midY - d/2;
+      const yBot = midY + d/2;
+      cut(yTop - a/2, yTop + a/2);
+      cut(yBot - a/2, yBot + a/2);
+    } else if(geom === 'edge'){
+      cut(0, midY);
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeRect(bx+0.5, 0.5, thick-1, H-1);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawScreen(W, H, pts, t, k, lam){
+    const sx = W*screenXFrac;
+    const n = Math.floor(H/3);
+    const arr = new Float32Array(n);
+    let maxI = 1e-6;
+
+    for(let i=0;i<n;i++){
+      const y = (i/(n-1))*H;
+      const { I } = fieldAt(sx, y, pts, t, k, lam);
+      arr[i] = I;
+      if(I>maxI) maxI = I;
+    }
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(200,210,235,0.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+
+    const plotW = Math.min(150, W*0.17);
+    const x0 = W - plotW - 10;
+    const y0 = 10, h = H - 20;
+
+    ctx.fillStyle = "rgba(10,13,20,0.65)";
+    ctx.strokeStyle = "rgba(200,210,235,0.18)";
+    roundRect(ctx, x0, y0, plotW, h, 12);
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    for(let i=0;i<n;i++){
+      const y = y0 + (i/(n-1))*h;
+      const v = arr[i]/maxI;
+      const x = x0 + 10 + v*(plotW-20);
+      if(i===0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(240,245,255,0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(220,225,235,0.85)";
+    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.fillText("Screen I(y)", x0+12, y0+18);
+
+    ctx.restore();
+  }
+
+  function drawIncoming(W,H,lam){
+    const bx = W*barrierXFrac;
+    const stripes = 18;
+    ctx.save();
+    ctx.globalAlpha = 0.20;
+    ctx.strokeStyle = "rgba(240,245,255,0.65)";
+    ctx.lineWidth = 1;
+    const phase = (simTime * (+speed.value)/60) * (2*Math.PI/lam) * 18;
+
+    for(let i=0;i<stripes;i++){
+      const x = bx - 12 - i*(lam*0.45);
+      if(x < 0) break;
+      ctx.beginPath();
+      for(let y=0;y<=H;y+=14){
+        const wob = 4*Math.sin(0.02*y + phase + i*0.35);
+        if(y===0) ctx.moveTo(x+wob,y);
+        else ctx.lineTo(x+wob,y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---- Cosine rule overlay ----
+  function drawCosineRuleOverlay(W,H){
+    if(!cosMode.checked) return;
+
+    const geom = geometry.value;
+    if(geom === 'edge') return;
+
+    const bx = W*barrierXFrac + (+thickness.value)*0.5;     // aperture plane (center of barrier thickness)
+    const thick = +thickness.value;
+    const sx = W*screenXFrac;
+    const midY = H*0.5;
+
+    // Choose P:
+    // - if user clicked, use that
+    // - else use mouse if on right side, else default to center on screen line
+    let Puse = P;
+    if(!Puse){
+      if(mouse.x != null && mouse.x > bx + thick) Puse = { x: mouse.x, y: mouse.y, snapped:false };
+      else Puse = { x: sx, y: midY, snapped:true };
+    }
+
+    // snap optionally if near screen line
+    const snapTol = 8;
+    if(Math.abs(Puse.x - sx) < snapTol) Puse = { x: sx, y: Puse.y, snapped:true };
+
+    // Define reference geometry for cosine rule:
+    // Put origin at slit-center C on barrier line.
+    const C = { x: bx, y: midY };
+
+    // For double slit: two centers
+    const d = +slitSep.value;
+    const S1 = (geom === 'double') ? { x: bx, y: midY - d/2 } : { x: bx, y: midY };
+    const S2 = (geom === 'double') ? { x: bx, y: midY + d/2 } : null;
+
+    // Define coordinates relative to C for trig/cosine rule
+    const L = Puse.x - C.x;        // horizontal distance from barrier plane to P
+    const y = Puse.y - C.y;        // vertical offset from centerline
+    const rC = Math.hypot(L, y);   // CP distance
+
+    // angle theta between centerline and CP
+    const theta = Math.atan2(y, L); // sign included
+
+    // Cosine rule for distance from S1/S2 to P:
+    // Consider triangle with sides:
+    // - vector CP has magnitude rC
+    // - vector CS1 has magnitude d/2 (for S1) along vertical
+    // distance SP comes from |CP - CS| but expressible via cosine rule:
+    // r1^2 = rC^2 + (d/2)^2 - 2*rC*(d/2)*cos(phi1)
+    // where phi1 is angle between CP and CS1.
+    // CS1 points upward (negative y). The angle between CP and CS1 is:
+    // phi1 = angle(CP) - angle(CS1). angle(CS1) = -π/2.
+    // So cos(phi1) = cos(theta - (-π/2)) = cos(theta + π/2) = -sin(theta).
+    //
+    // Similarly for CS2 downward (+π/2) giving cos(phi2) = cos(theta - (+π/2)) = sin(theta).
+    //
+    // Then:
+    // r1^2 = rC^2 + (d/2)^2 - 2*rC*(d/2)*(-sinθ) = rC^2 + (d/2)^2 + rC*d*sinθ
+    // r2^2 = rC^2 + (d/2)^2 - 2*rC*(d/2)*( sinθ) = rC^2 + (d/2)^2 - rC*d*sinθ
+    //
+    // This is a nice “cosine rule” bridge to the far-field Δr ≈ d sinθ (when rC ≈ L is large).
+    const halfd = (geom === 'double') ? d/2 : 0;
+
+    const sinT = Math.sin(theta);
+    const r1_cos2 = (geom === 'double')
+      ? (rC*rC + halfd*halfd + rC*d*sinT)
+      : (rC*rC); // single slit centre ~ C
+    const r2_cos2 = (geom === 'double')
+      ? (rC*rC + halfd*halfd - rC*d*sinT)
+      : (rC*rC);
+
+    const r1_cos = Math.sqrt(Math.max(0, r1_cos2));
+    const r2_cos = Math.sqrt(Math.max(0, r2_cos2));
+
+    // Actual geometric distances (direct) for comparison
+    const r1 = Math.hypot(Puse.x - S1.x, Puse.y - S1.y);
+    const r2 = (S2) ? Math.hypot(Puse.x - S2.x, Puse.y - S2.y) : r1;
+
+    const dr = (geom === 'double') ? (r2 - r1) : 0;
+    const far = (geom === 'double') ? (d * sinT) : 0;
+
+    const lam = +lambda.value;
+    const k = 2*Math.PI/lam;
+    const dphi = (geom === 'double') ? (k*dr) : 0;
+
+    // Draw
+    ctx.save();
+    ctx.lineWidth = 1.25;
+
+    // Screen line
+    ctx.strokeStyle = "rgba(200,210,235,0.22)";
+    ctx.beginPath(); ctx.moveTo(sx,0); ctx.lineTo(sx,H); ctx.stroke();
+
+    // Draw CP line (centerline path)
+    ctx.strokeStyle = "rgba(240,245,255,0.18)";
+    ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.lineTo(Puse.x, Puse.y); ctx.stroke();
+
+    // Draw paths from slits
+    ctx.strokeStyle = "rgba(240,245,255,0.28)";
+    ctx.beginPath(); ctx.moveTo(S1.x,S1.y); ctx.lineTo(Puse.x,Puse.y); ctx.stroke();
+    if(S2){
+      ctx.beginPath(); ctx.moveTo(S2.x,S2.y); ctx.lineTo(Puse.x,Puse.y); ctx.stroke();
+    }
+
+    // points
+    ctx.fillStyle = "rgba(240,245,255,0.9)";
+    dot(C.x,C.y,3);
+    dot(S1.x,S1.y,3.2);
+    if(S2) dot(S2.x,S2.y,3.2);
+    dot(Puse.x,Puse.y,3.6);
+
+    // Theta arc at C
+    ctx.strokeStyle = "rgba(240,245,255,0.20)";
+    const arcR = 26;
+    ctx.beginPath();
+    ctx.arc(C.x, C.y, arcR, 0, theta, theta < 0);
+    ctx.stroke();
+
+    // Annotations text block
+    const xText = 14;
+    const yText = 22;
+
+    ctx.fillStyle = "rgba(220,225,235,0.92)";
+    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+    if(geom === 'double'){
+      ctx.fillText(`P set by click: ${P ? "yes" : "no"}   (Shift+click snaps to screen)`, xText, yText);
+      ctx.fillText(`L = Px − Cx = ${fmt(L)}   y = Py − Cy = ${fmt(y)}   θ = atan2(y,L) = ${fmt(theta)} rad`, xText, yText+18);
+      ctx.fillText(`Direct: r1=${fmt(r1)}  r2=${fmt(r2)}  Δr=r2−r1=${fmt(dr)}`, xText, yText+36);
+      ctx.fillText(`Far-field: Δr ≈ d sinθ = ${fmt(far)}   (d=${fmt(d)})`, xText, yText+54);
+
+      ctx.fillText(`Cosine-rule bridge (with rC=|CP|):`, xText, yText+76);
+      ctx.fillText(`r1² = rC² + (d/2)² + rC·d·sinθ  = ${fmt(r1_cos2)}`, xText, yText+94);
+      ctx.fillText(`r2² = rC² + (d/2)² − rC·d·sinθ  = ${fmt(r2_cos2)}`, xText, yText+112);
+      ctx.fillText(`=> r1=${fmt(r1_cos)}  r2=${fmt(r2_cos)}  (compare to direct above)`, xText, yText+130);
+
+      ctx.fillText(`Phase: Δφ = (2π/λ)Δr = ${fmt(k)}×${fmt(dr)} ≈ ${fmt(dphi)} rad`, xText, yText+152);
+    } else {
+      ctx.fillText(`Single slit: pick P and think of many points across width a contributing with phases k r_i.`, xText, yText);
+      ctx.fillText(`Here we show the centerline triangle: rC² = L² + y² (a Pythagoras special case of cosine rule).`, xText, yText+18);
+      ctx.fillText(`L=${fmt(L)}  y=${fmt(y)}  rC=${fmt(rC)}  θ=${fmt(theta)} rad`, xText, yText+36);
+    }
+
+    // Helper crosshair if snapped
+    if(Puse.snapped){
+      ctx.strokeStyle = "rgba(240,245,255,0.18)";
+      ctx.beginPath();
+      ctx.moveTo(Puse.x-10, Puse.y); ctx.lineTo(Puse.x+10, Puse.y);
+      ctx.moveTo(Puse.x, Puse.y-10); ctx.lineTo(Puse.x, Puse.y+10);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    function dot(x,y,r){
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    }
+  }
+
+  // Main render
+  let t0 = performance.now();
+  let simTime = 0;
+
+  function frame(now){
+    const dt = (now - t0)/1000;
+    t0 = now;
+    if(!paused) simTime += dt;
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  function render(){
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+
+    ctx.clearRect(0,0,W,H);
+
+    const pts = buildSources(W,H);
+    const lam = +lambda.value;
+    const k = 2*Math.PI/lam;
+
+    // Field map (right side)
+    if(showField.checked){
+      const step = 7;
+      const bx = W*barrierXFrac + (+thickness.value);
+      const xStart = Math.floor(bx + 2);
+      const xEnd = Math.floor(W*screenXFrac);
+      for(let y=0; y<H; y+=step){
+        for(let x=xStart; x<xEnd; x+=step){
+          const { E, I } = fieldAt(x, y, pts, simTime, k, lam);
+          let v;
+          const type = waveType.value;
+          if(type === 'light') v = Math.sqrt(I);
+          else v = 0.6*Math.abs(E) + 0.4*Math.sqrt(I);
+          v = clamp01(v*0.45);
+          const a = 0.80*v;
+          ctx.fillStyle = `rgba(235,242,255,${a})`;
+          ctx.fillRect(x, y, step, step);
+        }
+      }
+    }
+
+    drawBarrier(W,H);
+
+    // wavelet points
+    ctx.save();
+    ctx.fillStyle = "rgba(240,245,255,0.45)";
+    for(const p of pts){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if(showScreen.checked){
+      drawScreen(W,H,pts,simTime,k,lam);
+    } else {
+      ctx.save();
+      ctx.strokeStyle = "rgba(200,210,235,0.14)";
+      ctx.beginPath();
+      ctx.moveTo(W*screenXFrac,0); ctx.lineTo(W*screenXFrac,H);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawIncoming(W,H,lam);
+
+    // Cosine rule overlay
+    drawCosineRuleOverlay(W,H);
+
+    // footer label
+    ctx.save();
+    ctx.fillStyle = "rgba(220,225,235,0.85)";
+    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.fillText(`λ=${lam}px  k=${fmt(k)}  type=${waveType.value}`, 14, H-18);
+    ctx.restore();
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
